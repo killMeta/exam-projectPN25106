@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Администрирование — Библиотека</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/input.css">
+  <script type="module" src="./js/books.js"></script>
+</head>
+<body class="min-h-screen bg-bg font-main text-text">
+  <header class="bg-primary px-5 py-4 text-white shadow">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+      <div><h1 class="text-xl font-bold">📚 Библиотека — управление</h1><p class="text-sm text-white/80" id="admin-email"></p></div>
+      <button id="logout-btn" class="rounded-lg border border-white/60 px-4 py-2 text-sm font-semibold hover:bg-white hover:text-primary">Выйти</button>
+    </div>
+  </header>
+  <main class="mx-auto max-w-6xl px-4 py-8">
+    <section class="mb-8 rounded-xl border border-accent bg-surface p-6 shadow-sm">
+      <h2 class="mb-5 text-xl font-bold">Добавить книгу</h2>
+      <form id="book-form" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <label class="text-sm font-semibold">Название
+          <input class="mt-2 h-11 w-full rounded-lg border border-accent px-3 font-normal" name="title" required maxlength="150" placeholder="Название книги">
+        </label>
+        <label class="text-sm font-semibold">Автор
+          <input class="mt-2 h-11 w-full rounded-lg border border-accent px-3 font-normal" name="author" required maxlength="120" placeholder="Имя автора">
+        </label>
+        <label class="text-sm font-semibold">Год
+          <input class="mt-2 h-11 w-full rounded-lg border border-accent px-3 font-normal" name="year" type="number" min="1" max="2100" required placeholder="2024">
+        </label>
+        <label class="text-sm font-semibold">Жанр
+          <input class="mt-2 h-11 w-full rounded-lg border border-accent px-3 font-normal" name="genre" required maxlength="80" placeholder="Фантастика">
+        </label>
+        <div class="sm:col-span-2 lg:col-span-4">
+          <button class="rounded-lg bg-primary px-6 py-3 font-semibold text-white hover:brightness-90" type="submit">+ Добавить книгу</button>
+        </div>
+      </form>
+      <p id="admin-message" class="mt-4 hidden text-sm font-semibold" role="status"></p>
+    </section>
+    <section class="rounded-xl border border-accent bg-surface p-6 shadow-sm">
+      <h2 class="mb-5 text-xl font-bold">Список книг</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[760px] border-collapse text-left text-sm">
+          <thead class="bg-bg"><tr><th class="p-3">Название</th><th class="p-3">Автор</th><th class="p-3">Год</th><th class="p-3">Жанр</th><th class="p-3">Действия</th></tr></thead>
+          <tbody id="books-list"><tr><td colspan="5" class="p-5 text-center text-gray-500">Проверка доступа...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

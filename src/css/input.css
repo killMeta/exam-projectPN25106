@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #0e6dbf;
+  --color-accent: #c6c6c6;
+  --color-bg: #e9edef;
+  --color-surface: #fefffe;
+  --color-text: #1d2125;
+  --color-danger: #ca3120;
+  --color-success: #16834a;
+  --font-main: "Montserrat", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-main);
+}
+
+button, a, input {
+  transition: all .18s ease;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: .6;
+}
