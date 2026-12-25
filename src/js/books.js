@@ -1,146 +1,263 @@
-import { onAuthStateChanged, signOut } from "firebase/auth";
 import {
-  addDoc, collection, deleteDoc, doc, getDocs, updateDoc
-} from "firebase/firestore";
+  collection,
+  addDoc,
+  getDocs,
+  updateDoc,
+  deleteDoc,
+  doc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+import {
+  onAuthStateChanged,
+  signOut
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
 import { auth, db } from "./firebase-config.js";
 
-const tableBody = document.querySelector("#books-list");
-const form = document.querySelector("#book-form");
-const messageEl = document.querySelector("#admin-message");
-const logoutBtn = document.querySelector("#logout-btn");
-const adminEmail = document.querySelector("#admin-email");
+const booksCollection = collection(db, "books");
 
-function showMessage(message, isError = false) {
-  if (!messageEl) return;
-  messageEl.textContent = message;
-  messageEl.classList.remove("hidden", "text-danger", "text-success");
-  messageEl.classList.add(isError ? "text-danger" : "text-success");
+const form = document.getElementById("book-form");
+const tbody = document.getElementById("books-tbody");
+const message = document.getElementById("books-message");
+const logoutButton = document.getElementById("logout-btn");
+const submitButton = document.getElementById("submit-btn");
+
+let books = [];
+let editingId = null;
+
+function showMessage(text, isError = false) {
+  message.textContent = text;
+  message.className = isError
+    ? "mt-3 text-sm text-red-600"
+    : "mt-3 text-sm text-green-600";
 }
 
-async function checkAdmin(user) {
+onAuthStateChanged(auth, async (user) => {
   if (!user) {
-    window.location.href = "./index.html";
-    return false;
-  }
-
-  const { getDoc } = await import("firebase/firestore");
-  const userSnap = await getDoc(doc(db, "users", user.uid));
-  if (!userSnap.exists() || userSnap.data().role !== "admin") {
-    await signOut(auth);
-    window.location.href = "./index.html";
-    return false;
-  }
-
-  if (adminEmail) adminEmail.textContent = user.email || "";
-  return true;
-}
-
-function escapeHtml(value = "") {
-  return String(value).replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  })[char]);
-}
-
-async function loadBooks() {
-  tableBody.innerHTML = '<tr><td colspan="5" class="p-5 text-center text-gray-500">Загрузка...</td></tr>';
-  try {
-    const snapshot = await getDocs(collection(db, "books"));
-    if (snapshot.empty) {
-      tableBody.innerHTML = '<tr><td colspan="5" class="p-5 text-center text-gray-500">Книг пока нет. Добавьте первую книгу.</td></tr>';
-      return;
-    }
-
-    tableBody.innerHTML = "";
-    snapshot.forEach((bookDoc) => {
-      const book = bookDoc.data();
-      const row = document.createElement("tr");
-      row.className = "border-t border-accent";
-      row.innerHTML = `
-        <td class="p-3"><input class="book-title w-full rounded border border-accent p-2" value="${escapeHtml(book.title)}" aria-label="Название"></td>
-        <td class="p-3"><input class="book-author w-full rounded border border-accent p-2" value="${escapeHtml(book.author)}" aria-label="Автор"></td>
-        <td class="p-3"><input class="book-year w-24 rounded border border-accent p-2" type="number" min="0" max="2100" value="${escapeHtml(book.year)}" aria-label="Год"></td>
-        <td class="p-3"><input class="book-genre w-full rounded border border-accent p-2" value="${escapeHtml(book.genre)}" aria-label="Жанр"></td>
-        <td class="p-3 whitespace-nowrap">
-          <button class="save-btn rounded bg-primary px-3 py-2 text-white hover:brightness-90">✓ Сохранить</button>
-          <button class="delete-btn ml-1 rounded bg-danger px-3 py-2 text-white hover:brightness-90">Удалить</button>
-        </td>`;
-      row.querySelector(".save-btn").addEventListener("click", async () => {
-        const updated = {
-          title: row.querySelector(".book-title").value.trim(),
-          author: row.querySelector(".book-author").value.trim(),
-          year: Number(row.querySelector(".book-year").value),
-          genre: row.querySelector(".book-genre").value.trim()
-        };
-        if (!updated.title || !updated.author || !updated.genre || !updated.year) {
-          showMessage("Заполните все поля книги.", true);
-          return;
-        }
-        try {
-          await updateDoc(doc(db, "books", bookDoc.id), updated);
-          showMessage("Изменения сохранены.");
-          await loadBooks();
-        } catch (error) {
-          showMessage("Не удалось сохранить изменения: " + error.message, true);
-        }
-      });
-
-      row.querySelector(".delete-btn").addEventListener("click", async () => {
-        if (!confirm(`Удалить книгу «${book.title}»?`)) return;
-        try {
-          await deleteDoc(doc(db, "books", bookDoc.id));
-          showMessage("Книга удалена.");
-          await loadBooks();
-        } catch (error) {
-          showMessage("Не удалось удалить книгу: " + error.message, true);
-        }
-      });
-      tableBody.appendChild(row);
-    });
-  } catch (error) {
-    showMessage("Ошибка загрузки книг. Проверьте права Firestore: " + error.message, true);
-    tableBody.innerHTML = '<tr><td colspan="5" class="p-5 text-center">Не удалось загрузить список.</td></tr>';
-  }
-}
-
-form?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const book = {
-    title: form.title.value.trim(),
-    author: form.author.value.trim(),
-    year: Number(form.year.value),
-    genre: form.genre.value.trim()
-  };
-
-  if (!book.title || !book.author || !book.year || !book.genre) {
-    showMessage("Заполните все поля.", true);
+    window.location.href = "/index.html";
     return;
   }
 
-  const submitBtn = form.querySelector('button[type="submit"]');
-  submitBtn.disabled = true;
   try {
-    await addDoc(collection(db, "books"), book);
+    const userRef = doc(db, "users", user.uid);
+    const userSnapshot = await getDocs(
+      collection(db, "users")
+    );
+
+    const { getDoc } = await import(
+      "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"
+    );
+
+    const profile = await getDoc(userRef);
+
+    if (!profile.exists() || profile.data().role !== "admin") {
+      window.location.href = "/index.html";
+      return;
+    }
+
+    await loadBooks();
+  } catch (error) {
+    console.error("Ошибка проверки доступа:", error);
+    showMessage("Не удалось проверить права доступа.", true);
+  }
+});
+
+
+async function loadBooks() {
+  try {
+    const snapshot = await getDocs(booksCollection);
+
+    books = snapshot.docs.map((item) => ({
+      id: item.id,
+      ...item.data()
+    }));
+
+    renderBooks();
+  } catch (error) {
+    console.error("Ошибка загрузки книг:", error);
+    showMessage("Не удалось загрузить список книг.", true);
+  }
+}
+
+function renderBooks() {
+  tbody.replaceChildren();
+
+  books.forEach((book) => {
+    const row = document.createElement("tr");
+
+    if (editingId === book.id) {
+      renderEditRow(row, book);
+    } else {
+      renderNormalRow(row, book);
+    }
+
+    tbody.appendChild(row);
+  });
+}
+
+
+function renderNormalRow(row, book) {
+  [book.title, book.author, book.year, book.genre].forEach((value) => {
+    const cell = document.createElement("td");
+    cell.className = "border p-2";
+    cell.textContent = String(value ?? "");
+    row.appendChild(cell);
+  });
+
+  const actionsCell = document.createElement("td");
+  actionsCell.className = "border p-2";
+
+  const editButton = document.createElement("button");
+  editButton.textContent = "Изменить";
+  editButton.className = "bg-yellow-500 text-white px-3 py-1 rounded mr-2";
+
+  editButton.addEventListener("click", () => {
+    editingId = book.id;
+    renderBooks();
+  });
+
+  const deleteButton = document.createElement("button");
+  deleteButton.textContent = "Удалить";
+  deleteButton.className = "bg-red-600 text-white px-3 py-1 rounded";
+
+  deleteButton.addEventListener("click", () => {
+    removeBook(book.id);
+  });
+
+  actionsCell.append(editButton, deleteButton);
+  row.appendChild(actionsCell);
+}
+
+// Строка в режиме редактирования
+function renderEditRow(row, book) {
+  const fields = ["title", "author", "year", "genre"];
+  const inputs = {};
+
+  fields.forEach((field) => {
+    const cell = document.createElement("td");
+    cell.className = "border p-2";
+
+    const input = document.createElement("input");
+    input.className = "border p-1 w-full rounded";
+    input.value = book[field] ?? "";
+    input.type = field === "year" ? "number" : "text";
+
+    inputs[field] = input;
+    cell.appendChild(input);
+    row.appendChild(cell);
+  });
+
+  const actionsCell = document.createElement("td");
+  actionsCell.className = "border p-2";
+
+  const saveButton = document.createElement("button");
+  saveButton.textContent = "✓";
+  saveButton.title = "Сохранить";
+  saveButton.className = "bg-green-600 text-white px-3 py-1 rounded mr-2";
+
+  saveButton.addEventListener("click", async () => {
+    const updatedBook = {
+      title: inputs.title.value.trim(),
+      author: inputs.author.value.trim(),
+      year: Number(inputs.year.value),
+      genre: inputs.genre.value.trim()
+    };
+
+    if (
+      !updatedBook.title ||
+      !updatedBook.author ||
+      !updatedBook.genre ||
+      !Number.isInteger(updatedBook.year) ||
+      updatedBook.year < 1
+    ) {
+      showMessage("Заполните все поля корректно.", true);
+      return;
+    }
+
+    try {
+      await updateDoc(doc(db, "books", book.id), updatedBook);
+
+      editingId = null;
+      showMessage("Книга успешно изменена.");
+      await loadBooks();
+    } catch (error) {
+      console.error("Ошибка изменения книги:", error);
+      showMessage("Не удалось изменить книгу.", true);
+    }
+  });
+
+  const cancelButton = document.createElement("button");
+  cancelButton.textContent = "Отмена";
+  cancelButton.className = "bg-gray-500 text-white px-3 py-1 rounded";
+
+  cancelButton.addEventListener("click", () => {
+    editingId = null;
+    renderBooks();
+  });
+
+  actionsCell.append(saveButton, cancelButton);
+  row.appendChild(actionsCell);
+}
+
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  const newBook = {
+    title: document.getElementById("title").value.trim(),
+    author: document.getElementById("author").value.trim(),
+    year: Number(document.getElementById("year").value),
+    genre: document.getElementById("genre").value.trim()
+  };
+
+  if (
+    !newBook.title ||
+    !newBook.author ||
+    !newBook.genre ||
+    !Number.isInteger(newBook.year) ||
+    newBook.year < 1
+  ) {
+    showMessage("Заполните все поля корректно.", true);
+    return;
+  }
+
+  try {
+    await addDoc(booksCollection, newBook);
+
     form.reset();
     showMessage("Книга успешно добавлена.");
     await loadBooks();
   } catch (error) {
-    showMessage("Не удалось добавить книгу: " + error.message, true);
-  } finally {
-    submitBtn.disabled = false;
+    console.error("Ошибка добавления книги:", error);
+    showMessage("Не удалось добавить книгу.", true);
   }
 });
 
-logoutBtn?.addEventListener("click", async () => {
-  await signOut(auth);
-  window.location.href = "./index.html";
-});
 
-onAuthStateChanged(auth, async (user) => {
+async function removeBook(id) {
+  const confirmed = window.confirm(
+    "Вы действительно хотите удалить эту книгу?"
+  );
+
+  if (!confirmed) return;
+
   try {
-    if (await checkAdmin(user)) await loadBooks();
+    await deleteDoc(doc(db, "books", id));
+    showMessage("Книга удалена.");
+    await loadBooks();
   } catch (error) {
-    showMessage("Ошибка проверки доступа: " + error.message, true);
+    console.error("Ошибка удаления книги:", error);
+    showMessage("Не удалось удалить книгу.", true);
+  }
+}
+
+
+logoutButton.addEventListener("click", async () => {
+  try {
     await signOut(auth);
-    window.location.href = "./index.html";
+    window.location.href = "/index.html";
+  } catch (error) {
+    console.error("Ошибка выхода:", error);
+    showMessage("Не удалось выйти из аккаунта.", true);
   }
 });
